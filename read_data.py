@@ -7,7 +7,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 datapath='../Tdiag_data/Dec13'
 files=os.listdir(datapath)
-filename=datapath+'/'+files[210]
+filename=datapath+'/'+files[54]
 newdata=pd.read_csv(filename, header=None, sep=",").values
 sipm=-1*newdata[:,0]
 monoff=0
@@ -38,31 +38,58 @@ for i in range(10): #error if too few data points
 stdev=np.mean([tup[0][0],tup[1][0]])
 yoff=np.mean([tup[0][1],tup[1][1]])
 
+#%% smooth the monitor signal
+from scipy.interpolate import UnivariateSpline
+
+x=np.arange(len(mon))
+spl=UnivariateSpline(x,mon,s=10)
+smon=spl(x)
+plt.plot(x,mon,label="monitor")
+plt.plot(x,smon,label='spline')
+plt.ylabel("u8 excitation (V)")
+plt.xlabel("sample")
+plt.legend()
+plt.show()
+
+#%% smooth the sipm signal
+from scipy.interpolate import UnivariateSpline
+
+x=np.arange(len(sipm))
+spl=UnivariateSpline(x,sipm,s=10)
+ssipm=spl(x)
+plt.plot(x,sipm,label="sipm")
+plt.plot(x,ssipm,label='spline')
+plt.ylabel("-SiPM (V)")
+plt.xlabel("sample")
+plt.legend()
+plt.show()
+
 #%% estimate T and clip the data
 #rough estimate of conversion factor alpha = on-axis potential / excitation
 L_trode=0.025
 r_trode=0.017
 alpha=1-np.exp(-L_trode/r_trode)
 #find start of signal +/- 1 stdev
-stdfac=20
-idx1s=np.where( (sipm>yoff+(stdfac-1)*stdev) & (sipm<yoff+(stdfac+1)*stdev) )
-mon1=np.median(mon[idx1s])
+stdfac=10
+idx1=int(np.min(np.where(ssipm>yoff+stdfac*stdev)))
+mon1=smon[idx1]
 #go up by 1 neper +/- 1 stdev
-idx2s=np.where( (sipm>yoff+(stdfac-1)*stdev*np.exp(1)) & (sipm<yoff+(stdfac+1)*stdev*np.exp(1)) )
-mon2=np.median(mon[idx2s])
+idx2=int(np.min(np.where(ssipm>yoff+stdfac*stdev*np.exp(1))))
+mon2=smon[idx2]
 #calculate T (in eV)
 T_est=np.abs(mon2-mon1)*alpha
 #clip the data
 xfac=10 #number of nepers to stretch the window
 maxfac=0.99 #how close to max before break
 xmax=np.where(sipm>maxfac*np.max(sipm))[0][0]
-xspan=np.median(idx2s)-np.median(idx1s)
-xleft=int(np.max([0,np.median(idx1s)-xfac*xspan]))
-xright=int(np.min([len(sipm)-1,np.median(idx2s)+xfac*xspan,xmax]))
-wmon=mon[xleft:xright]
-wsipm=sipm[xleft:xright]
+xspan=idx2-idx1
+xleft=int(np.max([0,idx1-xfac*xspan]))
+xright=int(np.min([len(sipm)-1,idx2+xfac*xspan,xmax]))
+wmon=smon[xleft:xright] #smoothed monitor data
+wsipm=sipm[xleft:xright] #raw sipm data
 #show data
-plt.plot(wmon,wsipm,label="clipped")
+plt.plot(wmon,np.log(wsipm))
+plt.title('clipped')
 plt.ylabel("-SiPM (V)")
 plt.xlabel("u8 excitation (V)")
 plt.show()
