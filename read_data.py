@@ -26,19 +26,20 @@ plt.show()
 nsubs=3 #start at 3 to avoid the case where the peak is cut in half
 for i in range(10): #error if too few data points
     subsize=int(len(sipm)/nsubs)
-    sds=[]
-    offs=[]
+    tup=[]
     for i in range(nsubs):
         nowsipm=sipm[i*subsize:(i+1)*subsize]
         off=np.mean(nowsipm)
-        offs.append(off)
-        sds.append(np.std(nowsipm-off))
-    tup=[sds, offs]
-    offset=offs[np.argmin(sds)]
-    sds=sorted(sds)
-    if sds[1]<sds[0]*1.1:
+        sd=np.std(nowsipm-off)
+        tup.append([sd, off])
+    tup.sort()
+    if tup[1][0]<tup[0][0]*1.1:
         break
     nsubs*=2
-stdev=np.mean(sds[0:2]) #stupid f'in python, 0:2 to select elements 0 and 1
+stdev=np.mean([tup[0][0], tup[1][0]])
+yoff=np.mean([tup[0][1], tup[1][1]])
 
-#%% find start of signal
+#%% estimate T and clip the data
+#find start of signal
+stdfac=10
+idx0=np.min(np.where(sipm>yoff+stdfac*stdev))
