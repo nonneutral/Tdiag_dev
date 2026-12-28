@@ -95,5 +95,5 @@ def read_and_ROI(filenum=20):
     plt.ylabel("-SiPM (V)")
     plt.xlabel("u8 excitation (V)")
     plt.show()
-    
+#%%    
     return wmon,wsipm,T_est
