@@ -89,11 +89,18 @@ def read_and_ROI(filenum=20):
     xright=int(np.min([len(sipm)-1,idx2+xfac*xspan,xmax]))
     wmon=smon[xleft:xright] #smoothed monitor data
     wsipm=sipm[xleft:xright] #raw sipm data
+    #construct linear fit
+    idwx1=idx1-xleft
+    west=wsipm*0
+    for i in range(0,len(west)-1):
+        west[i]=yoff+stdfac*stdev*np.exp((wmon[i]-wmon[idwx1])*alpha/T_est)
     #show data
-    plt.plot(wmon,np.log(wsipm))
-    plt.title('clipped')
+    plt.plot(wmon,np.log(wsipm),label='data')
+    plt.plot(wmon,np.log(west),label=f'T={T_est:0.3f} eV')
+    plt.title('clipped, showing simple T estimate')
     plt.ylabel("-SiPM (V)")
     plt.xlabel("u8 excitation (V)")
+    plt.legend()
     plt.show()
 #%%    
     return wmon,wsipm,T_est

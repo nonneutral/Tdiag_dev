@@ -184,6 +184,13 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
             #if err<np.sum(NVal):
                 #epsilon=epsapprox*np.sum(ngrid>=np.max(ngrid)/2)/np.sum(ngrid>=-1)
         if err<NVal/50:
+            plt.title("on-axis potential")
+            plt.plot(position_map_z[0,:],free_space_solution[0,:],label="solver electrode potential")
+            plt.plot(position_map_z[0,:],voltageGuess[0,:],label="charge-corrected potential")
+            plt.ylabel("potential (V)")
+            plt.xlabel("position (m)")
+            plt.legend()
+            plt.show()
             break
 
     NS=ngrid*volume_elements
