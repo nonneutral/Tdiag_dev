@@ -145,6 +145,16 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
                                *(rightbound-leftbound)/nz 
                                 for zind in range(nz)] for rind in range(nr)])
 
+    def zmask(pot): #mask off z outside the main confinement region
+        mask=pot*0
+        for r in range(0,pot.shape[0]-1):
+            idxmax=np.argmax(pot[r])
+            idxleft=np.argmin(pot[r][0:idxmax])+1
+            idxright=np.argmin(pot[r][idxmax:(pot.shape[1])])+idxmax-1
+            mask[r]=[0 for i in range(0,idxleft)]+[1 for i in range(idxleft,idxright)]+[0 for i in range(idxright,pot.shape[1])]
+        mask=mask.astype(bool)
+        return mask
+            
     # ngrid=np.zeros((nr,nz))
     n0=2*m_e*e0*omega_r*(omega_c-omega_r)/(q_e*q_e)
     debye_length=np.sqrt((e0*kb*T_e)/(q_e*q_e*n0))
@@ -162,7 +172,8 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
         exponential=-(voltageGuess*(-q_e)+phieff)/(kb*T_e)
         mx=np.max(exponential)
         nnew=np.zeros((nr,nz))
-        nnew[exponential>mx-magic]=np.exp(exponential-mx)[exponential>mx-magic]
+        mask=zmask(voltageGuess)
+        nnew[(exponential>mx-magic) & mask]=np.exp(exponential-mx)[(exponential>mx-magic) & mask]
         total=np.sum(nnew*volume_elements)
         nnew*=NVal/total
         ngrid=ngrid*(1-epsilon)+epsilon*nnew
