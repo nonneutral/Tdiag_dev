@@ -1,17 +1,22 @@
 # Solver for plasma of known number of electrons (NVal), temperature (T_e), and rotation frequency (fE)
+# separated the (generalizable) overhead from the plasma- and excitation-specific calculations
 
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import special
+from pylab import rcParams
+
+rcParams['figure.figsize'] = 10, 6
 
 rw=.017 #radius of inner wall of cylindrical electrodes, in meters
 q_e=1.60217662e-19
 m_e=9.1093837e-31
 kb=1.38064852e-23
-eps0=8.854187817e-12 #farads per meter
+e0=8.854187817e-12#farads per meter
 Mmax=1
 Nmax=20000
 zeros=[special.jn_zeros(m,Nmax) for m in range(Mmax)]
+
 
 def getFiniteSolution(cnms,length,inf,preclimit=1e-13,N=Nmax,M=Mmax):
     def solution(z,r):        
@@ -42,9 +47,10 @@ def getFiniteSolution(cnms,length,inf,preclimit=1e-13,N=Nmax,M=Mmax):
         return total
     return solution
 
+
 def finiteChargeCylinder(cpl,rp,rw,length):
     coeffs=(
-        (cpl/(np.pi*eps0*(rw*special.j1(zeros[0]))**2))
+        (cpl/(np.pi*e0*(rw*special.j1(zeros[0]))**2))
         *(
         ((np.log(rp/rw)-.5)*(rp*rw*special.j1(zeros[0]*rp/rw)/zeros[0]))
         +((rw*rw*2*special.jn(2,zeros[0]*rp/rw)-rp*rw*zeros[0]*special.jn(3,zeros[0]*rp/rw))/(2*zeros[0]*zeros[0]))
@@ -54,16 +60,15 @@ def finiteChargeCylinder(cpl,rp,rw,length):
     def inf(r):
         r_l_rp=(np.sign(rp-r)+1)/2
         return ( 
-            r_l_rp       *(cpl/(2*np.pi*eps0)) *(np.log(rp/rw)+(r*r-rp*rp) /(2*rp*rp))
-            + (1-r_l_rp) *(cpl/(2*np.pi*eps0)) *(np.log(np.maximum(r,rp)   /rw))
+            r_l_rp       *(cpl/(2*np.pi*e0)) *(np.log(rp/rw)+(r*r-rp*rp) /(2*rp*rp))
+            + (1-r_l_rp) *(cpl/(2*np.pi*e0)) *(np.log(np.maximum(r,rp)   /rw))
             )
     return getFiniteSolution([coeffs],length,inf)
 
-def find_solution(NVal,T_e,fE,mur2,B,electrodeConfig,left,right,zpoints,rpoints,rfact,plotting):
+
+def build_voltage_maps(mur2,electrode_borders,left,right,zpoints,rpoints,rfact):    
     nr=rpoints
     nz=zpoints
-    omega_c=q_e*B/m_e
-    omega_r=fE*2*np.pi
     ri=np.array([[max(0,rind-.5) for zind in range(nz)] for rind in range(nr)])
     ro=np.array([[max(0,rind+.5) for zind in range(nz)] for rind in range(nr)])
     mursq=(1./3.)*(ro*ro*ro-ri*ri*ri)/(ro-ri)
@@ -75,21 +80,8 @@ def find_solution(NVal,T_e,fE,mur2,B,electrodeConfig,left,right,zpoints,rpoints,
     for rind in range(nr):
         for zind in range(nz):
             position_map_z[rind,zind]=leftbound+(rightbound-leftbound)*(zind+.5)/(nz)
-            position_map_r[rind,zind]=rbound*rind/nr
+            position_map_r[rind,zind]=rbound*rind/nr  
 
-    def getElectrodeSolution(left,right,voltage):
-        cs=2*voltage/(zeros[0]*special.j1(zeros[0]))
-        symmetricsolution=getFiniteSolution([cs],right-left,lambda r:voltage)
-        return lambda r,z: symmetricsolution(z-(left+right)/2,r)
-
-    electrode_voltages,electrode_borders=electrodeConfig
-    free_space_solution=np.zeros((nr,nz))
-    electrodes=[getElectrodeSolution(electrode_borders[i-1],electrode_borders[i],electrode_voltages[i]) 
-                for i in range(1,len(electrode_voltages)-1)]   
-
-    for electrode in electrodes:
-        free_space_solution+=electrode(position_map_r,position_map_z)
-   
     inner_outer_pair_lambdas = [(lambda x,y:0,
                                  finiteChargeCylinder(np.pi*(rbound*(.5)/nr)**2,rbound*.5/nr,rw,(rightbound-leftbound)/nz))
                                 ]+[
@@ -97,12 +89,42 @@ def find_solution(NVal,T_e,fE,mur2,B,electrodeConfig,left,right,zpoints,rpoints,
                                      finiteChargeCylinder(np.pi*(rbound*(rind+.5)/nr)**2,rbound*(rind+.5)/nr,rw,(rightbound-leftbound)/nz)) 
                                     for rind in range(1,nr)]
     radial_finite_charge_cylinders = lambda r,z,rind: inner_outer_pair_lambdas[rind][1](r,z)-inner_outer_pair_lambdas[rind][0](r,z)
+    
     voltage_maps=[]
     backward_voltage_maps=[]
     for rind in range(nr):
         voltage_maps.append(radial_finite_charge_cylinders(position_map_z-np.min(position_map_z),position_map_r,rind))
         backward_voltage_maps.append(np.flip(voltage_maps[-1],1))
 
+    def get1VElectrodeSolution(left,right):
+        cs=2/(zeros[0]*special.j1(zeros[0]))
+        symmetricsolution=getFiniteSolution([cs],right-left,lambda r:1)
+        return lambda r,z: symmetricsolution(z-(left+right)/2,r)
+
+    free_space_solution=np.zeros((nr,nz))
+    electrodes1V=[get1VElectrodeSolution(electrode_borders[i-1],electrode_borders[i])(position_map_r,position_map_z)
+                for i in range(1,len(electrode_borders))] 
+    return( 
+        voltage_maps,backward_voltage_maps,
+        free_space_solution,electrodes1V,
+        mursq,nr,nz,rbound,rightbound,leftbound,
+        position_map_r,position_map_z)
+   
+    
+def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
+    (
+     voltage_maps,backward_voltage_maps,
+     free_space_solution,electrodes1V,
+     mursq,nr,nz,rbound,rightbound,leftbound,
+     position_map_r,position_map_z
+    )    =overhead 
+    omega_c=q_e*B/m_e
+    omega_r=fE*2*np.pi 
+    
+    electrodes=[excitations[i]*electrodes1V[i-1]
+                  for i in range(1,len(excitations)-1)] 
+    for electrode in electrodes:
+        free_space_solution+=electrode
 
     def get_voltage_from_charge_distr(charges,cutoff=1e-20):
         total=np.zeros((nr,nz))
@@ -122,9 +144,10 @@ def find_solution(NVal,T_e,fE,mur2,B,electrodeConfig,left,right,zpoints,rpoints,
     volume_elements=np.array([[np.pi*((rbound*(rind+.5)/nr)**2-(rbound*max(0,rind-.5)/nr)**2)
                                *(rightbound-leftbound)/nz 
                                 for zind in range(nz)] for rind in range(nr)])
-    ngrid=np.zeros((nr,nz))
-    n0=2*m_e*eps0*omega_r*(omega_c-omega_r)/(q_e*q_e)
-    debye_length=np.sqrt((eps0*kb*T_e)/(q_e*q_e*n0))
+
+    # ngrid=np.zeros((nr,nz))
+    n0=2*m_e*e0*omega_r*(omega_c-omega_r)/(q_e*q_e)
+    debye_length=np.sqrt((e0*kb*T_e)/(q_e*q_e*n0))
     a=rbound
     b=(rightbound-leftbound)
     lambdac=-1/(((np.pi/(2*b))**2+(zeros[0][0]/a)**2)*debye_length*debye_length)

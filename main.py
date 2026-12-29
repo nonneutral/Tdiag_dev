@@ -11,32 +11,26 @@ Ne=8.0e6 #number of electrons
 fE=1.0e5 #plasma rotation frequency
 rp=0.00165 #plasma radius (guess)
 Bfield=1.6 #magnetic field
-initial_voltages=np.array([0,-50,-10,-50,0])
+initial_voltages=np.array([0,-18.5,-10,-50,0])
 electrode_borders=[0.025,0.050,0.100,0.125]
 Llim=0.035
 Rlim=0.100
 nz=40
 nr=20
 rfact=3.0
+q_e=1.60217662e-19
+kb=1.38064852e-23
+T_e=T_est*q_e/kb #convert from eV to kelvin, for solver
 
 #%% generate coeffs and equilibrium solution
-#so far just run solver
-#next iterations will be faster if i find the overhead
-#i thought it was in function defs. now not sure
-from solver_funcs import getFiniteSolution,finiteChargeCylinder,find_solution
-sol1=find_solution(NVal=Ne,T_e=T_est,fE=fE,mur2=rp,B=Bfield,
-                   electrodeConfig=(initial_voltages,electrode_borders),
-                   left=Llim,right=Rlim,zpoints=nz,rpoints=nr,rfact=rfact,plotting=False)
+from solver_funcs import build_voltage_maps,solve
+maps=build_voltage_maps(mur2=rp,
+                   electrode_borders=electrode_borders,
+                   left=Llim,right=Rlim,zpoints=nz,rpoints=nr,rfact=rfact)
+sol1=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
+           excitations=initial_voltages,
+           ngrid=np.zeros((nr,nz)),
+           overhead=maps,plotting=True)
 
-#%% check that import worked
-
-initial_voltages=np.array([0,-50,-10,-50,0])
-final_voltages=np.array([0,-15,-10,-50,0])
-electrode_borders=[0.025,0.050,0.100,0.125]
-Llim=0.035
-Rlim=0.100
-rampfrac=0.9
-current_voltages=np.array(initial_voltages) + (final_voltages-initial_voltages)*rampfrac
-sol1=find_solution(NVal=8.0e6,T_e=1960,fE=1.0e5,mur2=0.00165,B=1.6,
-                   electrodeConfig=(current_voltages,electrode_borders),
-                   left=Llim,right=Rlim,zpoints=40,rpoints=20,rfact=3.0,plotting=True)
+#if I run the contents of the two functions in one script (as one function), it works normally
+#separated, it takes forever to build up charge
