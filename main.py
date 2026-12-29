@@ -7,11 +7,11 @@ from read_data import read_and_ROI
 
 #%% read plasma and trap properties
 #things that belong in input file, eventually
-Ne=8.0e6 #number of electrons
+Ne=15.0e6 #number of electrons
 fE=1.0e5 #plasma rotation frequency
 rp=0.00165 #plasma radius (guess)
 Bfield=1.6 #magnetic field
-initial_voltages=np.array([0,-18.5,-10,-50,0])
+initial_voltages=np.array([0,-20,-10,-50,0])
 electrode_borders=[0.025,0.050,0.100,0.125]
 Llim=0.035
 Rlim=0.100
@@ -32,5 +32,9 @@ sol1=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
            ngrid=np.zeros((nr,nz)),
            overhead=maps,plotting=True)
 
-#if I run the contents of the two functions in one script (as one function), it works normally
-#separated, it takes forever to build up charge
+#%% test if solution is faster starting from old ngrid
+oldngrid=sol1[0]
+sol2=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
+           excitations=initial_voltages,
+           ngrid=oldngrid,
+           overhead=maps,plotting=True)

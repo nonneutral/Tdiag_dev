@@ -101,12 +101,11 @@ def build_voltage_maps(mur2,electrode_borders,left,right,zpoints,rpoints,rfact):
         symmetricsolution=getFiniteSolution([cs],right-left,lambda r:1)
         return lambda r,z: symmetricsolution(z-(left+right)/2,r)
 
-    free_space_solution=np.zeros((nr,nz))
     electrodes1V=[get1VElectrodeSolution(electrode_borders[i-1],electrode_borders[i])(position_map_r,position_map_z)
                 for i in range(1,len(electrode_borders))] 
     return( 
         voltage_maps,backward_voltage_maps,
-        free_space_solution,electrodes1V,
+        electrodes1V,
         mursq,nr,nz,rbound,rightbound,leftbound,
         position_map_r,position_map_z)
    
@@ -114,13 +113,14 @@ def build_voltage_maps(mur2,electrode_borders,left,right,zpoints,rpoints,rfact):
 def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
     (
      voltage_maps,backward_voltage_maps,
-     free_space_solution,electrodes1V,
+     electrodes1V,
      mursq,nr,nz,rbound,rightbound,leftbound,
      position_map_r,position_map_z
     )    =overhead 
     omega_c=q_e*B/m_e
     omega_r=fE*2*np.pi 
     
+    free_space_solution=np.zeros((nr,nz))
     electrodes=[excitations[i]*electrodes1V[i-1]
                   for i in range(1,len(excitations)-1)] 
     for electrode in electrodes:
@@ -183,8 +183,8 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
                 plt.show()
             #if err<np.sum(NVal):
                 #epsilon=epsapprox*np.sum(ngrid>=np.max(ngrid)/2)/np.sum(ngrid>=-1)
-            if err<NVal/50:
-                break
+        if err<NVal/50:
+            break
 
     NS=ngrid*volume_elements
     rmean=np.sqrt(np.sum(mursq*NS)/(np.sum(NS)))*rbound/nr
