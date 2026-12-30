@@ -35,18 +35,43 @@ sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
            overhead=maps,plotting=True)
 
 #%%generate escape curve for one T
+
+locknr=False #debug
+
 sampsize=np.floor(len(mon)/100) #downsample mon into 100 pieces
-lastdrop=np.repeat(100*T_e,nr) #effectively infinite
+lastdrop=np.repeat(20*T_e,nr) #20-10=10 nepers before the signal crossed threshold (ROI starts xfac=10*T before)
 startsums=sol[6] #N(r) at t=0
-for t in range(0,100): #t goes forward like time
+shellsums=startsums
+newN=Ne
+Ustep=T_est/3
+nt=100
+loste=np.zeros(nt)
+for t in range(0,nt): #t goes forward like time
     oldngrid    =sol[0] #n(r,z)
-    pots        =sol[3] #φ(r,z), aka 'voltageGuess'
-    shellsums   =sol[6] #N(r), should sum to N
-    nowvolts[rampelectrode]=mon[int(sampsize*t)]
-    sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
+    pot         =sol[3] #φ(r,z), aka 'voltageGuess'
+    for r in range(0,nr):
+        idxmax=np.argmax(pot[r])
+        midmax=np.max(pot[r])
+        leftmin=np.min(pot[r][0:idxmax])
+        rightmin=np.min(pot[r][idxmax:(pot.shape[1])])
+        drop=midmax-np.max([leftmin,rightmin])
+        Uvals1=np.arange(drop,lastdrop[r],Ustep)
+        Uvals2=np.arange(0,lastdrop[r],Ustep)
+        int1=np.sum([np.exp(-Uvals1/T_est)])
+        int2=np.sum([np.exp(-Uvals2/T_est)])
+        lastdrop[r]=drop
+        loste[t]+=np.sum(shellsums*int1/int2) #number of e- for Tdiag
+        shellsums[r]*=(1-int1/int2) #shellsums reduced by escaping e-
+    print(loste[t])
+    if(loste[t]/Ne>0.5):
+        break
+    if locknr==False:
+        newN-=loste[t]
+    nowvolts[rampelectrode]=mon[int(sampsize*t)] #ramp the potential
+    sol=solve(NVal=newN,T_e=T_e,fE=fE,B=Bfield,   #solve in new potential with reduced shellsums
                 excitations=nowvolts,
                 ngrid=oldngrid,
-                shellsums=shellsums,startsums=startsums,locknr=True,
+                shellsums=shellsums,startsums=startsums,locknr=locknr,
                 overhead=maps,plotting=True)
 
 

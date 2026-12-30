@@ -119,7 +119,8 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
     )    =overhead 
     omega_c=q_e*B/m_e
     omega_r=fE*2*np.pi 
-    def omega(r):
+    
+    def omega(r): #reduce the rotation locally by the fraction of charge remaining in each cylinder
         if locknr:
             return (shellsums[r]/startsums[r])*omega_r
         else:
@@ -177,10 +178,14 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
         exponential=-(voltageGuess*(-q_e)+phieff)/(kb*T_e)
         mx=np.max(exponential)
         nnew=np.zeros((nr,nz))
-        mask=zmask(voltageGuess)
-        nnew[(exponential>mx-magic) & mask]=np.exp(exponential-mx)[(exponential>mx-magic) & mask]
-        total=np.sum(nnew*volume_elements)
-        nnew*=NVal/total
+        mask=zmask(voltageGuess) & (exponential>mx-magic)
+        nnew[mask]=np.exp(exponential-mx)[mask]        
+        if locknr:  #N(r) doesn't change, only n(r,z)
+            ztotals=np.sum(nnew*volume_elements,1)
+            nnew*=(shellsums/ztotals)[:,np.newaxis]
+        else:
+            total=np.sum(nnew*volume_elements)
+            nnew*=NVal/total
         ngrid=ngrid*(1-epsilon)+epsilon*nnew
         err=np.sum(np.abs((ngrid-nnew)*volume_elements))
 
