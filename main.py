@@ -31,7 +31,7 @@ maps=build_voltage_maps(mur2=rp,
 sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
            excitations=nowvolts,
            ngrid=np.zeros((nr,nz)),
-           shellsums=np.zeros(nr),lastshellsums=np.zeros(nr),locknr=False,
+           shellsums=np.zeros(nr),startsums=np.zeros(nr),locknr=False,
            overhead=maps,plotting=True)
 
 #%%generate escape curve for one T
