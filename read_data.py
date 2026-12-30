@@ -1,6 +1,6 @@
 #the comment '#error ...' tags lines where the code could break
     
-def read_and_ROI(filenum=20): 
+def read_and_ROI(filenum=20,delay=50e-6): 
     
     #%% import data file
     import os
@@ -14,7 +14,11 @@ def read_and_ROI(filenum=20):
     sipm=-1*newdata[:,0]
     monoff=0
     mongain=15
+    samplerate=5e6 #5 MS/s
     mon=monoff+mongain*newdata[:,1]
+    mondelay=delay*samplerate
+    premon=np.repeat(mon[0],mondelay)
+    mon=np.concatenate((premon,mon))
     # #show data
     # plt.plot(mon,sipm,label="raw data")
     # plt.ylabel("-SiPM (V)")

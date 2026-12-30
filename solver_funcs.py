@@ -110,7 +110,7 @@ def build_voltage_maps(mur2,electrode_borders,left,right,zpoints,rpoints,rfact):
         position_map_r,position_map_z)
    
     
-def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
+def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,plotting):
     (
      voltage_maps,backward_voltage_maps,
      electrodes1V,
@@ -119,6 +119,11 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
     )    =overhead 
     omega_c=q_e*B/m_e
     omega_r=fE*2*np.pi 
+    def omega(r):
+        if locknr:
+            return (shellsums[r]/startsums[r])*omega_r
+        else:
+            return omega_r
     
     free_space_solution=np.zeros((nr,nz))
     electrodes=[excitations[i]*electrodes1V[i-1]
@@ -139,7 +144,7 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
                     total[:,:zind]+=backward_voltage_maps[rind][:,-zind-1:-1]*charges[rind,zind]  
         return total
     
-    phieff=np.array([[.5*m_e*omega_r*(omega_c-omega_r)*(rbound*rind/nr)**2 
+    phieff=np.array([[.5*m_e*omega(rind)*(omega_c-omega(rind))*(rbound*rind/nr)**2 
                        for zind in range(nz)] for rind in range(nr)]) 
     volume_elements=np.array([[np.pi*((rbound*(rind+.5)/nr)**2-(rbound*max(0,rind-.5)/nr)**2)
                                *(rightbound-leftbound)/nz 
@@ -205,6 +210,7 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
             break
 
     NS=ngrid*volume_elements
+    shellsums=np.sum(NS,axis=1)
     rmean=np.sqrt(np.sum(mursq*NS)/(np.sum(NS)))*rbound/nr
     phi=np.max(free_space_solution[0,:])-np.max(voltageGuess[0,:])
     print('N, T, φ, ρ, r_0, λ_D')
@@ -223,4 +229,4 @@ def solve(NVal,T_e,fE,B,excitations,overhead,ngrid,plotting):
         plt.colorbar()
         plt.show()
 
-    return ngrid,position_map_z,position_map_r,voltageGuess,free_space_solution,rmean
+    return ngrid,position_map_z,position_map_r,voltageGuess,free_space_solution,rmean,shellsums
