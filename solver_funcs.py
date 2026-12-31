@@ -110,7 +110,7 @@ def build_voltage_maps(mur2,electrode_borders,left,right,zpoints,rpoints,rfact):
         position_map_r,position_map_z)
    
     
-def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,plotting):
+def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,plotting,printresult):
     (
      voltage_maps,backward_voltage_maps,
      electrodes1V,
@@ -152,7 +152,7 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
                                 for zind in range(nz)] for rind in range(nr)])
 
     def zmask(pot): #mask off z outside the main confinement region
-        mask=pot*0
+        mask=np.copy(pot)*0
         for r in range(0,pot.shape[0]-1):
             idxmax=np.argmax(pot[r])
             idxleft=np.argmin(pot[r][0:idxmax])+1
@@ -171,6 +171,7 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
     epsapprox=1/(2-lambdac)
     epsilon=epsapprox
     magic=60
+    tiny=1e-9
     
     for i in range(np.int64(1e6)):
         voltageGuess=np.copy(free_space_solution)
@@ -181,7 +182,7 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
         mask=zmask(voltageGuess) & (exponential>mx-magic)
         nnew[mask]=np.exp(exponential-mx)[mask]        
         if locknr:  #N(r) doesn't change, only n(r,z)
-            ztotals=np.sum(nnew*volume_elements,1)
+            ztotals=np.sum(nnew*volume_elements,1)+tiny #1D array of length nr
             nnew*=(shellsums/ztotals)[:,np.newaxis]
         else:
             total=np.sum(nnew*volume_elements)
@@ -218,8 +219,9 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
     shellsums=np.sum(NS,axis=1)
     rmean=np.sqrt(np.sum(mursq*NS)/(np.sum(NS)))*rbound/nr
     phi=np.max(free_space_solution[0,:])-np.max(voltageGuess[0,:])
-    print('N, T, φ, ρ, r_0, λ_D')
-    print(f'{NVal:0.3e}\t{T_e:0.3e}\t{phi:0.3e}\t{n0:0.3e}\t{rmean:0.3e}\t{debye_length:0.3e}')
+    if(printresult):
+        print('N, T, φ, ρ, r_0, λ_D')
+        print(f'{NVal:0.3e}\t{T_e:0.3e}\t{phi:0.3e}\t{n0:0.3e}\t{rmean:0.3e}\t{debye_length:0.3e}')
 
     if plotting:  
         plt.figure(figsize=(6,4))
