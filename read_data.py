@@ -1,6 +1,6 @@
 #the comment '#error ...' tags lines where the code could break
     
-def read_and_ROI(filenum=20,delay=50e-6): 
+def read_and_ROI(filenum=20,delay=50e-6,plotting=True): 
     
     #%% import data file
     import os
@@ -99,12 +99,13 @@ def read_and_ROI(filenum=20,delay=50e-6):
     for i in range(0,len(west)-1):
         west[i]=yoff+stdfac*stdev*np.exp((wmon[i]-wmon[idwx1])*alpha/T_est)
     #show data
-    plt.plot(wmon,np.log(wsipm),label='data')
-    plt.plot(wmon,np.log(west),label=f'T={T_est:0.3f} eV')
-    plt.title('clipped, showing simple T estimate')
-    plt.ylabel("-SiPM (V)")
-    plt.xlabel("u8 excitation (V)")
-    plt.legend()
-    plt.show()
+    if plotting:
+        plt.plot(wmon,np.log(wsipm),label='data')
+        plt.plot(wmon,np.log(west),label=f'T={T_est:0.3f} eV')
+        plt.title('clipped, showing simple T estimate')
+        plt.ylabel("-SiPM (V)")
+        plt.xlabel("u8 excitation (V)")
+        plt.legend()
+        plt.show()
 #%%    
     return wmon,wsipm,T_est

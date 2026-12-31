@@ -119,10 +119,11 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
     )    =overhead 
     omega_c=q_e*B/m_e
     omega_r=fE*2*np.pi 
+    tiny=1e-9
     
     def omega(r): #reduce the rotation locally by the fraction of charge remaining in each cylinder
         if locknr:
-            return (shellsums[r]/startsums[r])*omega_r
+            return (shellsums[r]/(startsums[r]+tiny))*omega_r
         else:
             return omega_r
     
@@ -171,7 +172,6 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
     epsapprox=1/(2-lambdac)
     epsilon=epsapprox
     magic=60
-    tiny=1e-9
     
     for i in range(np.int64(1e6)):
         voltageGuess=np.copy(free_space_solution)
@@ -206,13 +206,14 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
             #if err<np.sum(NVal):
                 #epsilon=epsapprox*np.sum(ngrid>=np.max(ngrid)/2)/np.sum(ngrid>=-1)
         if err<NVal/50:
-            plt.title("on-axis potential")
-            plt.plot(position_map_z[0,:],free_space_solution[0,:],label="solver electrode potential")
-            plt.plot(position_map_z[0,:],voltageGuess[0,:],label="charge-corrected potential")
-            plt.ylabel("potential (V)")
-            plt.xlabel("position (m)")
-            plt.legend()
-            plt.show()
+            if plotting:
+                plt.title("on-axis potential")
+                plt.plot(position_map_z[0,:],free_space_solution[0,:],label="solver electrode potential")
+                plt.plot(position_map_z[0,:],voltageGuess[0,:],label="charge-corrected potential")
+                plt.ylabel("potential (V)")
+                plt.xlabel("position (m)")
+                plt.legend()
+                plt.show()
             break
 
     NS=ngrid*volume_elements

@@ -1,6 +1,6 @@
 #%%read data, estimate T, clip
 from read_data import read_and_ROI
-[mon,sipm,T_est]=read_and_ROI(filenum=80,delay=50e-6)
+[mon,sipm,T_est]=read_and_ROI(filenum=80,delay=10e-6,plotting=False)
 
 #%% read plasma and trap properties
 #things that belong in input file, eventually
@@ -33,7 +33,7 @@ sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
            excitations=nowvolts,
            ngrid=np.zeros((nr,nz)),
            shellsums=np.zeros(nr),startsums=np.zeros(nr),locknr=False,
-           overhead=maps,plotting=True,printresult=True)
+           overhead=maps,plotting=False,printresult=False)
 
 #%%generate escape curve for one T
 
@@ -75,14 +75,16 @@ for t in range(0,nt): #t goes forward like time
                 excitations=nowvolts,
                 ngrid=oldngrid,
                 shellsums=shellsums,startsums=startsums,locknr=locknr,
-                overhead=maps,plotting=True,printresult=False)
+                overhead=maps,plotting=False,printresult=False)
 #%%
 import matplotlib.pyplot as plt
-plt.plot(monsub,np.log(loste),label="calculation")
+sipm[sipm<=0]=np.min(sipm[sipm>0]) #replace values for log()
+loste[loste<=0]=np.min(loste[loste>0]) #remove negative values
 plt.plot(mon,np.log(sipm*1500),label='data')
+plt.plot(monsub,np.log(loste),label="calculation")
 plt.ylabel("lost e-")
 plt.xlabel("sample")
-#plt.legend()
+plt.legend()
 plt.show()
 
 
