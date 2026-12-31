@@ -1,6 +1,6 @@
 #%%read data, estimate T, clip
 from read_data import read_and_ROI
-[mon,sipm,T_est]=read_and_ROI(filenum=80,delay=300e-6,plotting=False)
+[mon,sipm,T_est,yoff]=read_and_ROI(filenum=80,delay=200e-6,plotting=False)
 
 #%% read plasma and trap properties
 #things that belong in input file, eventually
@@ -38,7 +38,7 @@ sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
 #%%generate escape curve for one T
 
 nt=100
-T_guess=0.024*2
+T_guess=0.024
 sampsize=np.floor(len(mon)/nt) #downsample mon into 100 pieces
 monsub=mon[np.int64(sampsize*range(0,nt))]
 lastdrop=np.repeat(20*T_e,nr) #20-10=10 nepers before the signal crossed threshold (ROI starts xfac=10*T before)
@@ -49,17 +49,20 @@ loste=np.zeros(nt)
 for t in range(0,nt): #t goes forward like time
     oldngrid    =sol[0] #n(r,z)
     pot         =sol[3] #φ(r,z), aka 'voltageGuess'
+    freepot     =sol[4] #φ(r,z), aka 'free_space_solution'
     if t>0:
         for r in range(0,nr):
-            idxmax=np.argmax(pot[r])
+            idxmax=np.argmin(np.diff(np.sign(np.diff(freepot[0,:])))) 
+                #use trap pot max to estimate plasma center
+                #np.diff etc. to get true two-sided maximum, not an extreme value at the edge
             midmax=np.max(pot[r])
             leftmin=np.min(pot[r][0:idxmax])
             rightmin=np.min(pot[r][idxmax:(pot.shape[1])])
             drop=midmax-np.max([leftmin,rightmin])
             Uvals1=np.arange(drop,lastdrop[r],Ustep)
             Uvals2=np.arange(0,lastdrop[r],Ustep)
-            int1=np.sum([np.exp(-Uvals1/T_est)])
-            int2=np.sum([np.exp(-Uvals2/T_est)])
+            int1=np.sum([np.exp(-Uvals1/T_guess)])
+            int2=np.sum([np.exp(-Uvals2/T_guess)])
             lastdrop[r]=drop
             loste[t]+=np.sum(shellsums[r]*int1/int2) #number of e- for Tdiag
             shellsums[r]*=(1-int1/int2) #shellsums reduced by escaping e-
@@ -76,13 +79,18 @@ for t in range(0,nt): #t goes forward like time
 import matplotlib.pyplot as plt
 sipm[sipm<=0]=np.min(sipm[sipm>0]) #replace values for log()
 loste[loste<=0]=np.min(loste[loste>0]) #remove negative values
-plt.plot(mon,np.log10(sipm*100),label='data')
-plt.plot(monsub,np.log10(loste),label="calculation")
+plt.plot(mon,np.log10(sipm*10),label='data')
+plt.plot(monsub,np.log10(loste+yoff*10),label="calculation")
 plt.ylabel("log10(lost e-)")
 plt.xlabel("u8 excitation (V)")
 plt.legend()
 plt.show()
 
+idxlow=20
+idxhigh=60
+Treconstruct=(monsub[idxlow]-monsub[idxhigh]) / np.log(loste[idxlow]/loste[idxhigh])
+print(f'guess={T_guess:0.3f} eV')
+print(f'reconstruct={Treconstruct:0.3f} eV')
 
 np.pow((181430.0/196402.0),10)
 

@@ -108,4 +108,4 @@ def read_and_ROI(filenum=20,delay=50e-6,plotting=True):
         plt.legend()
         plt.show()
 #%%    
-    return wmon,wsipm,T_est
+    return wmon,wsipm,T_est,yoff

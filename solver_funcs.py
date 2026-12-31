@@ -152,10 +152,12 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
                                *(rightbound-leftbound)/nz 
                                 for zind in range(nz)] for rind in range(nr)])
 
-    def zmask(pot): #mask off z outside the main confinement region
+    def zmask(pot,freepot): #mask off z outside the main confinement region
         mask=np.copy(pot)*0
         for r in range(0,pot.shape[0]-1):
-            idxmax=np.argmax(pot[r])
+            idxmax=np.argmin(np.diff(np.sign(np.diff(freepot[0,:])))) 
+                #use trap pot max to estimate plasma center
+                #np.diff etc. to get true two-sided maximum, not an extreme value at the edge
             idxleft=np.argmin(pot[r][0:idxmax])+1
             idxright=np.argmin(pot[r][idxmax:(pot.shape[1])])+idxmax-1
             mask[r]=[0 for i in range(0,idxleft)]+[1 for i in range(idxleft,idxright)]+[0 for i in range(idxright,pot.shape[1])]
@@ -179,7 +181,7 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
         exponential=-(voltageGuess*(-q_e)+phieff)/(kb*T_e)
         mx=np.max(exponential)
         nnew=np.zeros((nr,nz))
-        mask=zmask(voltageGuess) & (exponential>mx-magic)
+        mask=zmask(voltageGuess,free_space_solution) & (exponential>mx-magic)
         nnew[mask]=np.exp(exponential-mx)[mask]        
         if locknr:  #N(r) doesn't change, only n(r,z)
             total=np.sum(nnew*volume_elements)
