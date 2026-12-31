@@ -38,7 +38,7 @@ sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
 #%%generate escape curve for one T
 
 nt=100
-T_guess=0.024
+T_guess=0.026
 sampsize=np.floor(len(mon)/nt) #downsample mon into 100 pieces
 monsub=mon[np.int64(sampsize*range(0,nt))]
 lastdrop=np.repeat(20*T_e,nr) #20-10=10 nepers before the signal crossed threshold (ROI starts xfac=10*T before)
@@ -79,22 +79,10 @@ for t in range(0,nt): #t goes forward like time
 import matplotlib.pyplot as plt
 sipm[sipm<=0]=np.min(sipm[sipm>0]) #replace values for log()
 loste[loste<=0]=np.min(loste[loste>0]) #remove negative values
-plt.plot(mon,np.log10(sipm*10),label='data')
-plt.plot(monsub,np.log10(loste+yoff*10),label="calculation")
+plt.plot(mon,np.log10(sipm),label='data')
+plt.plot(monsub,np.log10(loste*0.06+yoff),label="calculation")
 plt.ylabel("log10(lost e-)")
 plt.xlabel("u8 excitation (V)")
 plt.legend()
 plt.show()
-
-idxlow=20
-idxhigh=60
-Treconstruct=(monsub[idxlow]-monsub[idxhigh]) / np.log(loste[idxlow]/loste[idxhigh])
-print(f'guess={T_guess:0.3f} eV')
-print(f'reconstruct={Treconstruct:0.3f} eV')
-
-np.pow((181430.0/196402.0),10)
-
-
-
-
 
