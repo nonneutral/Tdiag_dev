@@ -182,6 +182,8 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
         mask=zmask(voltageGuess) & (exponential>mx-magic)
         nnew[mask]=np.exp(exponential-mx)[mask]        
         if locknr:  #N(r) doesn't change, only n(r,z)
+            total=np.sum(nnew*volume_elements)
+            nnew*=NVal/total
             ztotals=np.sum(nnew*volume_elements,1)+tiny #1D array of length nr
             nnew*=(shellsums/ztotals)[:,np.newaxis]
         else:
@@ -193,6 +195,9 @@ def solve(NVal,T_e,fE,B,excitations,ngrid,shellsums,startsums,locknr,overhead,pl
         if  i%100==0:
             if plotting:
                 # print(f'iteration = {i:0.1e}',
+                #       f'\t original N = {np.sum(startsums)}'
+                #       f'\t update N = {np.sum(nnew*volume_elements)}'
+                #       )
                 #       f'\t fraction of gridpoints with charge = {np.sum(ngrid!=0)/np.sum(ngrid>=-1):0.2f}',
                 #       f'\t misplaced electrons = {err:0.1e}'
                 #       )

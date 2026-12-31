@@ -1,6 +1,6 @@
 #%%read data, estimate T, clip
 from read_data import read_and_ROI
-[mon,sipm,T_est]=read_and_ROI(filenum=80,delay=10e-6,plotting=False)
+[mon,sipm,T_est]=read_and_ROI(filenum=80,delay=300e-6,plotting=False)
 
 #%% read plasma and trap properties
 #things that belong in input file, eventually
@@ -37,16 +37,14 @@ sol=solve(NVal=Ne,T_e=T_e,fE=fE,B=Bfield,
 
 #%%generate escape curve for one T
 
-locknr=True #debug
-newN=Ne
-
 nt=100
+T_guess=0.024*2
 sampsize=np.floor(len(mon)/nt) #downsample mon into 100 pieces
 monsub=mon[np.int64(sampsize*range(0,nt))]
 lastdrop=np.repeat(20*T_e,nr) #20-10=10 nepers before the signal crossed threshold (ROI starts xfac=10*T before)
 startsums=sol[6] #N(r) at t=0
 shellsums=np.copy(startsums)
-Ustep=T_est/3
+Ustep=T_guess/3
 loste=np.zeros(nt)
 for t in range(0,nt): #t goes forward like time
     oldngrid    =sol[0] #n(r,z)
@@ -66,29 +64,27 @@ for t in range(0,nt): #t goes forward like time
             loste[t]+=np.sum(shellsums[r]*int1/int2) #number of e- for Tdiag
             shellsums[r]*=(1-int1/int2) #shellsums reduced by escaping e-
         print(loste[t])
-    if(bool(np.sum(loste)/Ne>0.2) | (newN/Ne<0.5)):
+    if(bool(np.sum(loste)/Ne>0.2)):
         break
-    if locknr==False:
-        newN-=loste[t]
     nowvolts[rampelectrode]=monsub[t] #ramp the potential
-    sol=solve(NVal=newN,T_e=T_e,fE=fE,B=Bfield,   #solve in new potential with reduced shellsums
+    sol=solve(NVal=Ne,T_e=T_guess*q_e/kb,fE=fE,B=Bfield,   #solve in new potential with reduced shellsums
                 excitations=nowvolts,
                 ngrid=oldngrid,
-                shellsums=shellsums,startsums=startsums,locknr=locknr,
+                shellsums=shellsums,startsums=startsums,locknr=True,
                 overhead=maps,plotting=False,printresult=False)
 #%%
 import matplotlib.pyplot as plt
 sipm[sipm<=0]=np.min(sipm[sipm>0]) #replace values for log()
 loste[loste<=0]=np.min(loste[loste>0]) #remove negative values
-plt.plot(mon,np.log(sipm*1500),label='data')
-plt.plot(monsub,np.log(loste),label="calculation")
-plt.ylabel("lost e-")
-plt.xlabel("sample")
+plt.plot(mon,np.log10(sipm*100),label='data')
+plt.plot(monsub,np.log10(loste),label="calculation")
+plt.ylabel("log10(lost e-)")
+plt.xlabel("u8 excitation (V)")
 plt.legend()
 plt.show()
 
 
-
+np.pow((181430.0/196402.0),10)
 
 
 
